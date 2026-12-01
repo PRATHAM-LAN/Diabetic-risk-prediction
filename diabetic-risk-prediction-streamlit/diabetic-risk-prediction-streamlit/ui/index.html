@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diabetic Risk Prediction | Personal Health Check</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Clean medical grid with soft teal and sky-blue accents (no external background images) */
+    body {
+      background-color: #f4f7fa;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(13, 148, 136, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(2, 132, 199, 0.08) 0px, transparent 50%),
+        linear-gradient(to right, rgba(203, 213, 225, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(203, 213, 225, 0.28) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color: #0f172a;
+    }
+
+    /* Custom range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0d9488;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #0f766e;
+    }
+
+    /* Smooth ECG pulse animation */
+    @keyframes dashPulse {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    .ecg-path {
+      stroke-dasharray: 400;
+      stroke-dashoffset: 400;
+      animation: dashPulse 3s linear infinite;
+    }
+
+    /* Frosted clinical panel */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.06);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-teal-600 selection:text-white">
+
+  <!-- Toast notification container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- =====================================================================
+       STEP 1: LOGIN & ACCOUNT CREATION GATE
+  ===================================================================== -->
+  <section id="authGate" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 glass-panel rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80">
+
+      <!-- Left overview panel -->
+      <div class="lg:col-span-5 bg-gradient-to-br from-teal-700 via-teal-800 to-sky-900 text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full border border-white/10"></div>
+        <div class="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-teal-500/10 blur-xl"></div>
+
+        <div class="relative z-10">
+          <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wider uppercase mb-6">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Personal Wellness Check
+          </div>
+
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
+              <svg class="w-6 h-6 text-teal-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l4.5-4.5 3 3 6-6m0 0h-4.5m4.5 0v4.5M12 21a9 9 0 110-18 9 9 0 010 18z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">Diabetic Risk Prediction</h1>
+              <p class="text-xs text-teal-200 font-medium">Simple Health Score &amp; PDF Report</p>
+            </div>
+          </div>
+
+          <p class="text-teal-100/90 text-sm leading-relaxed mt-4">
+            Check your everyday diabetes risk in plain language, compare your readings with healthy ranges, and download a complete PDF health report with charts.
+          </p>
+
+          <!-- Animated wellness pulse line -->
+          <div class="mt-8 p-4 rounded-2xl bg-slate-950/25 border border-white/10">
+            <div class="flex items-center justify-between text-[11px] text-teal-200/80 uppercase tracking-wider font-semibold mb-2">
+              <span>Wellness Pulse Monitor</span>
+              <span class="font-mono text-emerald-300">READY</span>
+            </div>
+            <svg viewBox="0 0 300 54" class="w-full h-12 overflow-visible">
+              <path d="M0,28 L55,28 L68,28 L76,12 L86,46 L96,6 L106,38 L114,28 L175,28 L188,28 L196,14 L206,44 L216,8 L226,36 L234,28 L300,28"
+                fill="none" stroke="rgba(94, 234, 212, 0.25)" stroke-width="2" />
+              <path class="ecg-path" d="M0,28 L55,28 L68,28 L76,12 L86,46 L96,6 L106,38 L114,28 L175,28 L188,28 L196,14 L206,44 L216,8 L226,36 L234,28 L300,28"
+                fill="none" stroke="#5eead4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="relative z-10 pt-8 border-t border-white/15 mt-8 space-y-2.5 text-xs text-teal-100/80">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Saves Your Name, Location, Country &amp; Phone</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Instant Downloadable PDF Report with Charts</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right sign-in / create-account panel -->
+      <div class="lg:col-span-7 p-7 sm:p-10 bg-white flex flex-col justify-center">
+        <div class="max-w-lg mx-auto w-full">
+          <!-- Mode switcher tabs -->
+          <div class="flex p-1 bg-slate-100 rounded-xl mb-6">
+            <button type="button" id="tabLoginBtn" onclick="switchAuthTab('login')" class="flex-1 py-2.5 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition">
+              Sign In
+            </button>
+            <button type="button" id="tabSignupBtn" onclick="switchAuthTab('signup')" class="flex-1 py-2.5 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition">
+              Create Account
+            </button>
+          </div>
+
+          <div id="authHeader">
+            <h2 id="authTitle" class="text-2xl font-bold text-slate-900 tracking-tight">Welcome to Diabetic Risk Prediction</h2>
+            <p id="authSubtitle" class="text-sm text-slate-500 mt-1">Sign in to check your risk score or create a new personal profile.</p>
+          </div>
+
+          <!-- Sign In form -->
+          <form id="loginForm" onsubmit="handleLogin(event)" class="mt-6 space-y-4">
+            <div>
+              <label for="loginIdentifier" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Email Address or Phone Number</label>
+              <input id="loginIdentifier" type="text" required
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-900 text-sm focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+                placeholder="you@example.com or phone number" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="loginPassword" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Password</label>
+                
+              </div>
+              <input id="loginPassword" type="password" required
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-900 text-sm focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 outline-none transition"
+                placeholder="••••••••" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" onclick="switchAuthTab('signup')" class="text-xs font-semibold text-sky-700 hover:text-sky-800 underline underline-offset-2">
+                New user? Create account with details
+              </button>
+              </div>
+
+            <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-teal-600/25 transition flex items-center justify-center gap-2">
+              <span>Continue to Risk Check</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </button>
+          </form>
+
+          <!-- Create Account form -->
+          <form id="signupForm" onsubmit="handleSignup(event)" class="mt-5 space-y-3.5 hidden">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="signupName" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Full Name</label>
+                <input id="signupName" type="text" required placeholder="e.g. Rohan Verma"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none" />
+              </div>
+              <div>
+                <label for="signupPhone" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Phone Number &amp; Country</label>
+                <div class="flex items-stretch rounded-xl border border-slate-200 bg-slate-50/60 focus-within:bg-white focus-within:border-teal-600 overflow-hidden">
+                  <select id="signupPhoneCountry" aria-label="Phone country code" onchange="syncOriginFromPhoneCode('signup')"
+                    class="px-2.5 py-2.5 bg-slate-100/90 border-r border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none">
+                    <option value="+91" data-country="India" selected>India (+91)</option>
+                    <option value="+61" data-country="Australia">Australia (+61)</option>
+                    <option value="+1-US" data-country="United States">US (+1)</option>
+                    <option value="+44" data-country="United Kingdom">UK (+44)</option>
+                    <option value="+1-CA" data-country="Canada">Canada (+1)</option>
+                    <option value="+971" data-country="United Arab Emirates">UAE (+971)</option>
+                    <option value="+65" data-country="Singapore">Singapore (+65)</option>
+                    <option value="+49" data-country="Germany">Germany (+49)</option>
+                  </select>
+                  <input id="signupPhone" type="tel" required placeholder="98765 43210"
+                    class="w-full px-3 py-2.5 bg-transparent text-sm text-slate-900 outline-none" />
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="signupLocation" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Current Location / City</label>
+                <input id="signupLocation" type="text" required placeholder="e.g. Dwarka, New Delhi"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none" />
+              </div>
+              <div>
+                <label for="signupOrigin" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Where Are You From (Country / Origin)</label>
+                <select id="signupOrigin" required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none">
+                  <option value="">Select country / origin</option>
+                  <option value="India" selected>India</option>
+                  <option value="Australia">Australia</option>
+                  <option value="United States">United States</option>
+                  <option value="United Kingdom">United Kingdom</option>
+                  <option value="Canada">Canada</option>
+                  <option value="United Arab Emirates">United Arab Emirates</option>
+                  <option value="Singapore">Singapore</option>
+                  <option value="Germany">Germany</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="signupEmail" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Email Address</label>
+                <input id="signupEmail" type="email" required placeholder="rohan@example.com"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none" />
+              </div>
+              <div>
+                <label for="signupPassword" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Create Password</label>
+                <input id="signupPassword" type="password" required minlength="6" placeholder="Min. 6 characters"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm shadow-lg shadow-sky-600/25 transition mt-1">
+              Save Profile &amp; Start Risk Check
+            </button>
+          </form>
+
+          <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+            <span>Diabetic Risk Prediction</span>
+            <span>Saved locally in your browser</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       STEP 2: MAIN PERSONAL HEALTH WORKSPACE
+  ===================================================================== -->
+  <div id="mainWorkspace" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top sticky navigation bar -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/90">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+
+        <!-- Brand title -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-600 to-sky-600 flex items-center justify-center text-white shadow-md shadow-teal-600/20">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-900 tracking-tight text-base sm:text-lg">Diabetic Risk Prediction</span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-50 text-teal-700 border border-teal-200">
+                Personal Health
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Everyday Diabetes Risk Check, Charts &amp; PDF Report</p>
+          </div>
+        </div>
+
+        <!-- Center workspace tabs -->
+        <nav class="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70">
+          <button type="button" onclick="switchWorkspaceTab('predict')" id="nav-predict" class="ws-tab px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-teal-700 shadow-sm transition">
+            Predict &amp; Report
+          </button>
+          <button type="button" onclick="switchWorkspaceTab('history')" id="nav-history" class="ws-tab px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            My Profile &amp; History (<span id="logCountBadge">0</span>)
+          </button>
+        </nav>
+
+        <!-- Right user pill & sign out -->
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="switchWorkspaceTab('history')" class="hidden sm:flex items-center gap-2.5 pr-3 border-r border-slate-200 text-left hover:opacity-85 transition">
+            <div id="userAvatar" class="w-8 h-8 rounded-full bg-teal-100 text-teal-800 font-bold text-xs flex items-center justify-center border border-teal-200">
+              RV
+            </div>
+            <div>
+              <div id="userDisplayName" class="text-xs font-bold text-slate-800 leading-tight">Rohan Verma</div>
+              <div id="userDisplayPlace" class="text-[10px] text-slate-500 font-medium">New Delhi</div>
+            </div>
+          </button>
+          <button type="button" onclick="handleLogout()" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-semibold transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+            </svg>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile workspace navigation -->
+      <div class="md:hidden flex gap-2 px-4 py-2 bg-slate-50 border-t border-slate-200/70">
+        <button type="button" onclick="switchWorkspaceTab('predict')" id="m-nav-predict" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 text-white">Predict &amp; Report</button>
+        <button type="button" onclick="switchWorkspaceTab('history')" id="m-nav-history" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200">My Profile &amp; History</button>
+      </div>
+    </header>
+
+    <!-- Main content area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+      <!-- ===============================================================
+           TAB 1: PREDICTION, SINGLE-VIEW CHARTS & FINAL PDF REPORT
+      =============================================================== -->
+      <div id="view-predict" class="space-y-6">
+
+        <!-- Greeting, profile summary & quick presets -->
+        <div class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 id="greetingHeadline" class="text-base sm:text-lg font-bold text-slate-900">Hello, Rohan Verma</h2>
+            <p id="profileSummaryLine" class="text-xs text-slate-500 mt-0.5">
+              Location: New Delhi · From: India · Phone: +91 98765 43210
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Quick Check:</span>
+            <button type="button" onclick="applyPreset('normal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+              Normal Check
+            </button>
+            <button type="button" onclick="applyPreset('elevated')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">
+              Elevated Risk
+            </button>
+            <button type="button" onclick="applyPreset('high')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">
+              High Risk
+            </button>
+          </div>
+        </div>
+
+        <!-- 12-column prediction & charts grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+          <!-- Left 6 columns: Sex toggle & health reading controls -->
+          <div class="lg:col-span-6 glass-panel rounded-3xl p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+              <div>
+                <h3 class="text-lg font-bold text-slate-900">Enter Your Health Readings</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Select Male or Female and adjust values to update your score &amp; charts</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80" role="group" aria-label="Sex selection">
+                  <button type="button" id="sexBtnMale" onclick="setSex('Male')"
+                    class="px-3 py-1 rounded-lg text-xs font-bold bg-teal-600 text-white shadow-sm transition">
+                    Male
+                  </button>
+                  <button type="button" id="sexBtnFemale" onclick="setSex('Female')"
+                    class="px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                    Female
+                  </button>
+                </div>
+                <button type="button" onclick="resetToDefaults()" class="text-xs font-semibold text-teal-700 hover:text-teal-800 bg-teal-50 px-3 py-1.5 rounded-lg border border-teal-200/70 transition">
+                  Reset
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="biomarkerInputsGrid">
+              <!-- Populated by JavaScript -->
+            </div>
+          </div>
+
+          <!-- Right 6 columns: Risk score gauge/bar + comparison chart -->
+          <div class="lg:col-span-6 flex flex-col gap-6">
+
+            <!-- Risk score & plain-language summary card -->
+            <div id="diagnosisCard" class="glass-panel rounded-3xl p-6 border-2 border-amber-400/40 transition-all duration-300">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Your Risk Result</span>
+                  <h3 id="riskVerdictTitle" class="text-2xl font-extrabold text-slate-900 mt-1">Moderate Risk</h3>
+                  <p id="riskVerdictPlain" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                    Some readings are slightly above normal. Small daily diet and walking changes can help lower your risk.
+                  </p>
+                </div>
+                <span id="riskBadgePill" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                  Moderate Risk
+                </span>
+              </div>
+
+              <!-- Risk gauge & progress bar -->
+              <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4 mt-4 pt-4 border-t border-slate-100">
+                <div class="sm:col-span-5 relative h-36 flex items-center justify-center">
+                  <canvas id="riskGaugeChart"></canvas>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center pt-5 pointer-events-none">
+                    <span id="riskPercentText" class="text-3xl font-extrabold font-mono text-slate-900">42%</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Risk Score</span>
+                  </div>
+                </div>
+                <div class="sm:col-span-7 space-y-3">
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                      <span class="text-slate-600">Risk Scale (0% Low → 100% High)</span>
+                      <span id="riskScaleLabel" class="font-mono text-slate-800">42 / 100</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70">
+                      <div id="riskProgressBar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 42%;"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-medium">
+                      <span>Low (&lt;30%)</span>
+                      <span>Moderate (30–69%)</span>
+                      <span>High (70%+)</span>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                      <div class="text-[10px] font-bold uppercase text-slate-400">Blood Sugar</div>
+                      <div id="glycemicStatusText" class="text-xs font-bold text-slate-800 mt-0.5">Borderline (124)</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                      <div class="text-[10px] font-bold uppercase text-slate-400">Body Mass (BMI)</div>
+                      <div id="bmiStatusText" class="text-xs font-bold text-slate-800 mt-0.5">Above Ideal (28.4)</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Your readings vs. healthy reference (%) chart -->
+            <div class="glass-panel rounded-3xl p-6 flex-1 flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">Your Readings vs. Healthy Reference (%)</h3>
+                  <p class="text-xs text-slate-500">Bars above the 100% healthy baseline highlight areas to watch</p>
+                </div>
+              </div>
+              <div class="relative flex-1 min-h-[245px] w-full">
+                <canvas id="comparisonBarChart"></canvas>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ===============================================================
+             FINAL HEALTH RISK REPORT CARD + DOWNLOAD PDF BUTTON
+        =============================================================== -->
+        <section id="finalReportSection" class="glass-panel rounded-3xl p-6 sm:p-8 border-2 border-teal-600/20">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-bold uppercase tracking-wider mb-2">
+                Final Summary Report
+              </div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Final Health Risk Report</h2>
+              <p id="reportTimestamp" class="text-xs text-slate-500 mt-0.5">Generated on —</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" onclick="saveCurrentAssessment()" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">
+                Save to My History
+              </button>
+              <button type="button" onclick="downloadPdfReport()" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-lg shadow-teal-600/25 transition inline-flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                <span>Download PDF Report</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- User profile details in report -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 my-5">
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Name</div>
+              <div id="reportUserName" class="text-sm font-bold text-slate-900 mt-0.5">Rohan Verma</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Location</div>
+              <div id="reportUserLocation" class="text-sm font-bold text-slate-900 mt-0.5">New Delhi</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Country / Origin</div>
+              <div id="reportUserOrigin" class="text-sm font-bold text-slate-900 mt-0.5">India</div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Phone Number</div>
+              <div id="reportUserPhone" class="text-sm font-bold text-slate-900 mt-0.5">+91 98765 43210</div>
+            </div>
+          </div>
+
+          <!-- Key takeaways, everyday steps & readings table -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="p-4 rounded-2xl bg-teal-50/60 border border-teal-100">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-teal-800 mb-2">Key Takeaways</h3>
+                <p id="reportTakeawayText" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+              </div>
+              <div class="p-4 rounded-2xl bg-sky-50/60 border border-sky-100">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-sky-800 mb-2">Everyday Healthy Steps</h3>
+                <ul id="recommendationsList" class="space-y-2 text-xs text-slate-700"></ul>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="py-2.5 px-3.5">Health Metric</th>
+                    <th class="py-2.5 px-3.5">Your Value</th>
+                    <th class="py-2.5 px-3.5">Healthy Guide</th>
+                    <th class="py-2.5 px-3.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="reportMetricsTableBody" class="divide-y divide-slate-100 bg-white">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-400 mt-5 pt-3 border-t border-slate-100">
+            Note: This tool provides general educational risk awareness and is not a medical diagnosis. Please consult a qualified doctor or lab test for medical advice.
+          </p>
+        </section>
+      </div>
+
+      <!-- ===============================================================
+           TAB 2: MY PROFILE & SAVED HISTORY
+      =============================================================== -->
+      <div id="view-history" class="hidden space-y-6">
+
+        <!-- Editable account profile card -->
+        <div class="glass-panel rounded-3xl p-6">
+          <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">My Account Profile</h2>
+              <p class="text-xs text-slate-500">Your saved personal details appear automatically on your Final Health Risk Report and PDF</p>
+            </div>
+          </div>
+
+          <form id="profileUpdateForm" onsubmit="handleProfileUpdate(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label for="profName" class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+              <input id="profName" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none" />
+            </div>
+            <div>
+              <label for="profLocation" class="block text-xs font-semibold text-slate-600 mb-1">Current Location / City</label>
+              <input id="profLocation" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none" />
+            </div>
+            <div>
+              <label for="profOrigin" class="block text-xs font-semibold text-slate-600 mb-1">Where Are You From (Country / Origin)</label>
+              <select id="profOrigin" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm focus:bg-white focus:border-teal-600 outline-none">
+                <option value="India">India</option>
+                <option value="Australia">Australia</option>
+                <option value="United States">United States</option>
+                <option value="United Kingdom">United Kingdom</option>
+                <option value="Canada">Canada</option>
+                <option value="United Arab Emirates">United Arab Emirates</option>
+                <option value="Singapore">Singapore</option>
+                <option value="Germany">Germany</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="profPhone" class="block text-xs font-semibold text-slate-600 mb-1">Phone Number &amp; Country</label>
+              <div class="flex items-stretch rounded-xl border border-slate-200 bg-slate-50/60 focus-within:bg-white focus-within:border-teal-600 overflow-hidden">
+                <select id="profPhoneCountry" aria-label="Profile phone country code" onchange="syncOriginFromPhoneCode('prof')"
+                  class="px-2 py-2.5 bg-slate-100/90 border-r border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none">
+                  <option value="+91" data-country="India">India (+91)</option>
+                  <option value="+61" data-country="Australia">Australia (+61)</option>
+                  <option value="+1-US" data-country="United States">US (+1)</option>
+                  <option value="+44" data-country="United Kingdom">UK (+44)</option>
+                  <option value="+1-CA" data-country="Canada">Canada (+1)</option>
+                  <option value="+971" data-country="United Arab Emirates">UAE (+971)</option>
+                  <option value="+65" data-country="Singapore">Singapore (+65)</option>
+                  <option value="+49" data-country="Germany">Germany (+49)</option>
+                </select>
+                <input id="profPhone" type="tel" required class="w-full px-3 py-2.5 bg-transparent text-sm text-slate-900 outline-none" />
+              </div>
+            </div>
+            <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition">
+                Save Profile Details
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Saved risk check history -->
+        <div class="glass-panel rounded-3xl p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Saved Risk Checks</h2>
+              <p class="text-xs text-slate-500">Reload any previous check into the predictor or export your history as CSV</p>
+            </div>
+            <button type="button" onclick="exportHistoryCSV()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition inline-flex items-center gap-2 self-start">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              Export CSV
+            </button>
+          </div>
+
+          <div class="overflow-x-auto mt-4">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-3">Date &amp; Time</th>
+                  <th class="py-3 px-3">Glucose</th>
+                  <th class="py-3 px-3">BMI</th>
+                  <th class="py-3 px-3">BP</th>
+                  <th class="py-3 px-3">Age</th>
+                  <th class="py-3 px-3">Risk Score</th>
+                  <th class="py-3 px-3">Level</th>
+                  <th class="py-3 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody" class="divide-y divide-slate-100 text-xs">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION LOGIC: PROFILE STORAGE, RISK SCORING, CHARTS & PDF EXPORT
+  ===================================================================== -->
+  <script>
+    // Health biomarkers and baseline reference parameters
+    const BIOMARKERS = [
+      { key: 'pregnancies', label: 'Pregnancies', unit: 'count', min: 0, max: 17, step: 1, val: 2, mean: 3.85, std: 3.37, healthy: 1, guide: '0–3', weight: 0.28 },
+      { key: 'glucose', label: 'Glucose Level', unit: 'mg/dL', min: 40, max: 210, step: 1, val: 124, mean: 120.89, std: 31.97, healthy: 92, guide: '70–99 mg/dL', weight: 1.15 },
+      { key: 'bp', label: 'Blood Pressure', unit: 'mm Hg', min: 30, max: 130, step: 1, val: 74, mean: 69.11, std: 19.35, healthy: 72, guide: '60–80 mm Hg', weight: 0.14 },
+      { key: 'skin', label: 'Skin Thickness', unit: 'mm', min: 0, max: 99, step: 1, val: 23, mean: 20.54, std: 15.95, healthy: 20, guide: '10–25 mm', weight: 0.08 },
+      { key: 'insulin', label: 'Insulin Level', unit: 'mu U/ml', min: 0, max: 850, step: 5, val: 95, mean: 79.80, std: 115.24, healthy: 80, guide: '16–166', weight: 0.18 },
+      { key: 'bmi', label: 'Body Mass Index (BMI)', unit: 'kg/m²', min: 15, max: 65, step: 0.1, val: 28.4, mean: 31.99, std: 7.88, healthy: 22.8, guide: '18.5–24.9', weight: 0.72 },
+      { key: 'dpf', label: 'Family History Score', unit: 'pedigree', min: 0.05, max: 2.50, step: 0.01, val: 0.48, mean: 0.47, std: 0.33, healthy: 0.32, guide: '< 0.50', weight: 0.36 },
+      { key: 'age', label: 'Age', unit: 'years', min: 21, max: 90, step: 1, val: 34, mean: 33.24, std: 11.76, healthy: 28, guide: 'Adult', weight: 0.34 }
+    ];
+
+    // -----------------------------------------------------------------------
+    // STREAMLIT BRIDGE
+    // This page runs inside Streamlit as a two-way component. Every action
+    // (login, predict, save ...) is sent to app.py -> backend.py, which uses
+    // MongoDB and the trained SVM model, and the answer comes back here.
+    // -----------------------------------------------------------------------
+    const RPC_TIMEOUT_MS = 30000;
+    let stReady = false;
+    let rpcSeq = 0;
+    let rpcInflight = null;
+    let rpcQueue = [];
+
+    function stSend(type, data) {
+      window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data || {}), '*');
+    }
+
+    function rpcPump() {
+      if (!stReady || rpcInflight || !rpcQueue.length) return;
+      const job = rpcQueue.shift();
+      job.id = Date.now() + '-' + (++rpcSeq);
+      job.timer = setTimeout(() => {
+        if (rpcInflight === job) {
+          rpcInflight = null;
+          job.reject(new Error('The server did not answer in time. Please try again.'));
+          rpcPump();
+        }
+      }, RPC_TIMEOUT_MS);
+      rpcInflight = job;
+      stSend('streamlit:setComponentValue', {
+        dataType: 'json',
+        value: { id: job.id, action: job.action, payload: job.payload }
+      });
+    }
+
+    // Send a request to Python and wait for its answer.
+    // coalesce=true: if an older request of the same kind is still waiting in the
+    // queue (e.g. while a slider is being dragged), it is dropped in favour of this one.
+    function call(action, payload, coalesce) {
+      return new Promise((resolve, reject) => {
+        if (window.parent === window) {
+          reject(new Error('Open this app through Streamlit (streamlit run app.py).'));
+          return;
+        }
+        if (coalesce) {
+          rpcQueue = rpcQueue.filter(q => {
+            if (q.action === action && q.coalesce) { q.resolve({ __skipped: true }); return false; }
+            return true;
+          });
+        }
+        rpcQueue.push({ action, payload: payload || {}, coalesce: !!coalesce, resolve, reject });
+        rpcPump();
+      }).then(data => {
+        if (data && data.error) {
+          const err = new Error(data.error);
+          err.status = data.status;
+          throw err;
+        }
+        return data;
+      });
+    }
+
+    window.addEventListener('message', (ev) => {
+      const msg = ev.data;
+      if (!msg || msg.type !== 'streamlit:render') return;
+      if (!stReady) {
+        stReady = true;
+        rpcPump();
+      }
+      const resp = msg.args && msg.args.response;
+      if (resp && rpcInflight && resp.id === rpcInflight.id) {
+        const job = rpcInflight;
+        rpcInflight = null;
+        clearTimeout(job.timer);
+        job.resolve(resp.data);
+        rpcPump();
+      }
+    });
+
+    stSend('streamlit:componentReady', { apiVersion: 1 });
+    stSend('streamlit:setFrameHeight', { height: window.innerHeight || 800 });
+
+    let activeUser = null;
+    let currentSex = 'Male';
+    let currentValues = {};
+    BIOMARKERS.forEach(b => {
+      currentValues[b.key] = b.key === 'pregnancies' ? 0 : b.val;
+    });
+    let charts = {};
+
+    // Display non-blocking toast messages
+    function showToast(message, type = 'teal') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-900 text-white border border-teal-500/40';
+      toast.className = `${colors} px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-white' : 'bg-teal-400'}"></span><span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Switch between Sign In and Create Account views
+    function switchAuthTab(mode) {
+      const loginForm = document.getElementById('loginForm');
+      const signupForm = document.getElementById('signupForm');
+      const tabLogin = document.getElementById('tabLoginBtn');
+      const tabSignup = document.getElementById('tabSignupBtn');
+      const title = document.getElementById('authTitle');
+      const sub = document.getElementById('authSubtitle');
+
+      if (mode === 'login') {
+        loginForm.classList.remove('hidden');
+        signupForm.classList.add('hidden');
+        tabLogin.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition';
+        tabSignup.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+        title.textContent = 'Welcome to Diabetic Risk Prediction';
+        sub.textContent = 'Sign in to check your risk score or create a new personal profile.';
+      } else {
+        loginForm.classList.add('hidden');
+        signupForm.classList.remove('hidden');
+        tabSignup.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition';
+        tabLogin.className = 'flex-1 py-2.5 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+        title.textContent = 'Create Your Health Account';
+        sub.textContent = 'Enter your name, location, where you are from, and phone number to get started.';
+      }
+    }
+
+    // Enter main workspace after authentication
+    async function enterWorkspace(userObj) {
+      activeUser = userObj;
+      try {
+        const h = await call('history_list');
+        activeUser.history = h.history || [];
+      } catch (e) {
+        activeUser.history = [];
+        showToast(e.message, 'error');
+      }
+
+      syncUserProfileUI();
+      document.getElementById('authGate').classList.add('hidden');
+      document.getElementById('mainWorkspace').classList.remove('hidden');
+
+      initCharts();
+      recalculatePrediction();
+      renderHistoryTable();
+      showToast(`Welcome, ${userObj.name}`);
+    }
+
+    // Sync profile details across header, report, and profile editor
+    function syncUserProfileUI() {
+      if (!activeUser) return;
+      const initials = (activeUser.name || 'U').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+      document.getElementById('userAvatar').textContent = initials;
+      document.getElementById('userDisplayName').textContent = activeUser.name;
+      document.getElementById('userDisplayPlace').textContent = activeUser.location;
+
+      document.getElementById('greetingHeadline').textContent = `Hello, ${activeUser.name}`;
+      document.getElementById('profileSummaryLine').textContent =
+        `Location: ${activeUser.location} · From: ${activeUser.origin} · Phone: ${activeUser.phone}`;
+
+      document.getElementById('reportUserName').textContent = activeUser.name;
+      document.getElementById('reportUserLocation').textContent = activeUser.location;
+      document.getElementById('reportUserOrigin').textContent = activeUser.origin;
+      document.getElementById('reportUserPhone').textContent = activeUser.phone;
+
+      document.getElementById('profName').value = activeUser.name;
+      document.getElementById('profLocation').value = activeUser.location;
+      document.getElementById('profOrigin').value = activeUser.origin;
+
+      const parsedPhone = splitPhoneWithCode(activeUser.phone);
+      const profCodeSelect = document.getElementById('profPhoneCountry');
+      if (profCodeSelect) {
+        profCodeSelect.value = parsedPhone.codeKey;
+      }
+      document.getElementById('profPhone').value = parsedPhone.localNumber;
+
+      const hist = activeUser.history || [];
+      document.getElementById('logCountBadge').textContent = hist.length;
+    }
+
+    // Format country code key (e.g. "+1-US" -> "+1") and combine with local phone digits
+    function formatFullPhone(codeKey, rawPhone) {
+      const cleanLocal = String(rawPhone || '').trim().replace(/^\+\d{1,3}\s*/, '');
+      const dialCode = String(codeKey || '+91').split('-')[0];
+      if (!cleanLocal) return dialCode;
+      return `${dialCode} ${cleanLocal}`;
+    }
+
+    // Parse stored phone string into country dropdown key and local number
+    function splitPhoneWithCode(fullPhone) {
+      const str = String(fullPhone || '').trim();
+      const prefixes = [
+        { prefix: '+971', key: '+971' },
+        { prefix: '+91', key: '+91' },
+        { prefix: '+61', key: '+61' },
+        { prefix: '+44', key: '+44' },
+        { prefix: '+65', key: '+65' },
+        { prefix: '+49', key: '+49' },
+        { prefix: '+1', key: '+1-US' }
+      ];
+      for (const item of prefixes) {
+        if (str.startsWith(item.prefix)) {
+          return {
+            codeKey: item.key,
+            localNumber: str.slice(item.prefix.length).trim()
+          };
+        }
+      }
+      return { codeKey: '+91', localNumber: str };
+    }
+
+    // Optionally align origin dropdown if user switches phone country
+    function syncOriginFromPhoneCode(prefix) {
+      const sel = document.getElementById(`${prefix}PhoneCountry`);
+      const originSel = document.getElementById(prefix === 'signup' ? 'signupOrigin' : 'profOrigin');
+      if (!sel || !originSel) return;
+      const selectedOpt = sel.options[sel.selectedIndex];
+      const countryName = selectedOpt ? selectedOpt.getAttribute('data-country') : '';
+      if (countryName && Array.from(originSel.options).some(o => o.value === countryName)) {
+        originSel.value = countryName;
+      }
+    }
+
+    // Handle Sign In submission
+    async function handleLogin(e) {
+      e.preventDefault();
+      const idVal = document.getElementById('loginIdentifier').value.trim();
+      const passVal = document.getElementById('loginPassword').value;
+      if (!idVal || !passVal) {
+        showToast('Please enter your login details.', 'error');
+        return;
+      }
+      try {
+        const r = await call('login', { identifier: idVal, password: passVal });
+        document.getElementById('loginPassword').value = '';
+        await enterWorkspace(r.user);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Handle Create Account submission
+    async function handleSignup(e) {
+      e.preventDefault();
+      const rawPhone = document.getElementById('signupPhone').value.trim();
+      const body = {
+        name: document.getElementById('signupName').value.trim(),
+        phone: formatFullPhone(document.getElementById('signupPhoneCountry').value, rawPhone),
+        location: document.getElementById('signupLocation').value.trim(),
+        origin: document.getElementById('signupOrigin').value.trim(),
+        email: document.getElementById('signupEmail').value.trim(),
+        password: document.getElementById('signupPassword').value
+      };
+      if (!body.name || !rawPhone || !body.location || !body.origin || !body.email || !body.password) {
+        showToast('Please fill all profile fields.', 'error');
+        return;
+      }
+      try {
+        const r = await call('register', body);
+        document.getElementById('signupPassword').value = '';
+        await enterWorkspace(r.user);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Save edited profile details
+    async function handleProfileUpdate(e) {
+      e.preventDefault();
+      if (!activeUser) return;
+      try {
+        const r = await call('profile', {
+          name: document.getElementById('profName').value.trim(),
+          location: document.getElementById('profLocation').value.trim(),
+          origin: document.getElementById('profOrigin').value.trim(),
+          phone: formatFullPhone(
+            document.getElementById('profPhoneCountry').value,
+            document.getElementById('profPhone').value.trim()
+          )
+        });
+        activeUser = Object.assign({}, activeUser, r.user);
+        syncUserProfileUI();
+        showToast('Profile details updated and saved!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Sign out back to login gate
+    async function handleLogout() {
+      try { await call('logout'); } catch (e) {}
+      activeUser = null;
+      document.getElementById('mainWorkspace').classList.add('hidden');
+      document.getElementById('authGate').classList.remove('hidden');
+      showToast('You have signed out.');
+    }
+
+    // Switch between Predict & Report and My Profile & History
+    function switchWorkspaceTab(tabName) {
+      ['predict', 'history'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${t}`);
+        const mBtn = document.getElementById(`m-nav-${t}`);
+        if (btn) btn.className = 'ws-tab px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        if (mBtn) mBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200';
+      });
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      const activeMBtn = document.getElementById(`m-nav-${tabName}`);
+      if (activeBtn) activeBtn.className = 'ws-tab px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-teal-700 shadow-sm transition';
+      if (activeMBtn) activeMBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 text-white';
+    }
+
+    // Set Male / Female and show/hide Pregnancies accordingly
+    function setSex(sexVal) {
+      currentSex = sexVal === 'Female' ? 'Female' : 'Male';
+      const maleBtn = document.getElementById('sexBtnMale');
+      const femaleBtn = document.getElementById('sexBtnFemale');
+      if (maleBtn && femaleBtn) {
+        if (currentSex === 'Male') {
+          maleBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-teal-600 text-white shadow-sm transition';
+          femaleBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+          currentValues.pregnancies = 0;
+          const r = document.getElementById('range-pregnancies');
+          const n = document.getElementById('num-pregnancies');
+          if (r) r.value = 0;
+          if (n) n.value = 0;
+        } else {
+          femaleBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-teal-600 text-white shadow-sm transition';
+          maleBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      }
+      const pregCard = document.getElementById('card-pregnancies');
+      if (pregCard) {
+        pregCard.classList.toggle('hidden', currentSex !== 'Female');
+      }
+      recalculatePrediction();
+    }
+
+    // Build slider + numeric inputs for all health parameters
+    function buildBiomarkerControls() {
+      const grid = document.getElementById('biomarkerInputsGrid');
+      grid.innerHTML = BIOMARKERS.map(b => {
+        const initVal = currentValues[b.key];
+        const hidePreg = b.key === 'pregnancies' && currentSex !== 'Female' ? 'hidden' : '';
+        return `
+        <div id="card-${b.key}" class="${hidePreg} p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 hover:border-teal-300 transition">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <label for="range-${b.key}" class="text-xs font-bold text-slate-800">${b.label}</label>
+            <div class="flex items-center gap-1">
+              <input id="num-${b.key}" type="number" min="${b.min}" max="${b.max}" step="${b.step}" value="${initVal}"
+                oninput="onBiomarkerChange('${b.key}', this.value)"
+                class="w-16 px-2 py-0.5 text-right font-mono text-xs font-bold text-teal-800 bg-white border border-slate-200 rounded-lg focus:border-teal-600 outline-none" />
+              <span class="text-[10px] font-medium text-slate-400 w-11 truncate">${b.unit}</span>
+            </div>
+          </div>
+          <input id="range-${b.key}" type="range" min="${b.min}" max="${b.max}" step="${b.step}" value="${initVal}"
+            oninput="onBiomarkerChange('${b.key}', this.value)" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1 font-mono">
+            <span>${b.min}</span>
+            <span>Healthy: ${b.healthy}</span>
+            <span>${b.max}</span>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    // Synchronize slider and numeric input on change
+    function onBiomarkerChange(key, rawVal) {
+      const meta = BIOMARKERS.find(b => b.key === key);
+      let val = parseFloat(rawVal);
+      if (isNaN(val)) val = meta.min;
+      val = Math.max(meta.min, Math.min(meta.max, val));
+      currentValues[key] = val;
+
+      document.getElementById(`range-${key}`).value = val;
+      document.getElementById(`num-${key}`).value = val;
+      recalculatePrediction();
+    }
+
+    // Apply sample health presets
+    function applyPreset(type) {
+      const presets = {
+        normal: { pregnancies: currentSex === 'Female' ? 1 : 0, glucose: 92, bp: 70, skin: 18, insulin: 78, bmi: 22.6, dpf: 0.25, age: 27 },
+        elevated: { pregnancies: currentSex === 'Female' ? 2 : 0, glucose: 124, bp: 74, skin: 23, insulin: 95, bmi: 28.4, dpf: 0.48, age: 34 },
+        high: { pregnancies: currentSex === 'Female' ? 6 : 0, glucose: 174, bp: 88, skin: 35, insulin: 215, bmi: 36.8, dpf: 0.88, age: 51 }
+      };
+      const chosen = presets[type];
+      Object.keys(chosen).forEach(k => onBiomarkerChange(k, chosen[k]));
+      const labels = { normal: 'Normal Check', elevated: 'Elevated Risk', high: 'High Risk' };
+      showToast(`Applied "${labels[type]}" sample`);
+    }
+
+    // Reset inputs to Elevated Risk baseline
+    function resetToDefaults() {
+      applyPreset('elevated');
+    }
+
+    // The risk % now comes from the trained SVM model (via Python).
+    let lastProb = 0;
+    let predictTimer = null;
+
+    function computeRiskScore(vals) {
+      return lastProb;
+    }
+
+    // Ask Python (real model) for the probability, then redraw everything.
+    function recalculatePrediction() {
+      clearTimeout(predictTimer);
+      predictTimer = setTimeout(async () => {
+        try {
+          const payload = Object.assign({}, currentValues, {
+            sex: currentSex,
+            pregnancies: currentSex === 'Female' ? currentValues.pregnancies : 0
+          });
+          const r = await call('predict', payload, true);
+          if (r.__skipped) return;           // a newer request replaced this one
+          lastProb = r.prob;
+          renderPrediction();
+        } catch (err) {
+          if (err.status === 401) {
+            showToast('Session expired. Please sign in again.', 'error');
+            handleLogout();
+          } else {
+            showToast(err.message, 'error');
+          }
+        }
+      }, 200);
+    }
+
+    // Update risk card, guidance, report table, and charts
+    function renderPrediction() {
+      const probPct = computeRiskScore(currentValues);
+
+      let tier = 'Low Risk';
+      let badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      let cardBorder = 'border-emerald-500/35';
+      let gaugeColor = '#0d9488';
+      let barColorClass = 'bg-teal-600';
+      let plainMsg = 'Your readings look steady overall. Keeping up regular meals and daily movement will help keep your risk low.';
+      let takeawayMsg = `Your estimated diabetes risk is ${probPct}% (Low Risk). Most of your checked health readings sit close to typical healthy reference levels.`;
+
+      if (probPct >= 70) {
+        tier = 'High Risk';
+        badgeClass = 'bg-rose-100 text-rose-800 border-rose-200';
+        cardBorder = 'border-rose-500/45';
+        gaugeColor = '#e11d48';
+        barColorClass = 'bg-rose-600';
+        plainMsg = 'Several readings suggest a higher chance of blood sugar issues. Consider booking a fasting blood sugar or HbA1c test with a healthcare provider.';
+        takeawayMsg = `Your estimated diabetes risk is ${probPct}% (High Risk). Blood sugar, weight, or age factors are pushing your score higher—a doctor checkup and timely diet adjustments are recommended.`;
+      } else if (probPct >= 30) {
+        tier = 'Moderate Risk';
+        badgeClass = 'bg-amber-100 text-amber-800 border-amber-200';
+        cardBorder = 'border-amber-400/45';
+        gaugeColor = '#f59e0b';
+        barColorClass = 'bg-amber-500';
+        plainMsg = 'Some readings are slightly above normal. Small daily diet and walking changes can help lower your risk.';
+        takeawayMsg = `Your estimated diabetes risk is ${probPct}% (Moderate Risk). You are in a middle range where simple daily habits—like brisk walking and cutting sugary drinks—can make a real difference.`;
+      }
+
+      document.getElementById('riskVerdictTitle').textContent = tier;
+      document.getElementById('riskVerdictPlain').textContent = plainMsg;
+      document.getElementById('riskPercentText').textContent = `${probPct}%`;
+      document.getElementById('riskScaleLabel').textContent = `${probPct} / 100`;
+
+      const bar = document.getElementById('riskProgressBar');
+      bar.style.width = `${probPct}%`;
+      bar.className = `h-full ${barColorClass} rounded-full transition-all duration-300`;
+
+      const pill = document.getElementById('riskBadgePill');
+      pill.textContent = tier;
+      pill.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border shrink-0 ${badgeClass}`;
+
+      document.getElementById('diagnosisCard').className =
+        `glass-panel rounded-3xl p-6 border-2 ${cardBorder} transition-all duration-300`;
+
+      const g = currentValues.glucose;
+      const gShort = g >= 126 ? `High (${g})` : (g >= 100 ? `Borderline (${g})` : `Normal (${g})`);
+      document.getElementById('glycemicStatusText').textContent = gShort;
+
+      const bmi = currentValues.bmi;
+      const bShort = bmi >= 30 ? `High BMI (${bmi.toFixed(1)})` : (bmi >= 25 ? `Above Ideal (${bmi.toFixed(1)})` : `Healthy (${bmi.toFixed(1)})`);
+      document.getElementById('bmiStatusText').textContent = bShort;
+
+      const steps = [];
+      if (currentValues.glucose >= 100) {
+        steps.push('Choose whole grains, vegetables, and high-fiber foods instead of sugary snacks or sweetened drinks.');
+      } else {
+        steps.push('Keep regular meal timings and balanced portions of fiber, protein, and healthy fats.');
+      }
+      if (currentValues.bmi >= 25) {
+        steps.push(`Aim for a 20–30 minute brisk walk most days of the week to support a healthier BMI (currently ${currentValues.bmi.toFixed(1)}).`);
+      } else {
+        steps.push('Stay active with regular physical movement and 7–8 hours of quality sleep each night.');
+      }
+      if (currentValues.bp >= 85) {
+        steps.push(`Keep an eye on blood pressure (${currentValues.bp} mm Hg) by reducing excess salt and managing stress.`);
+      } else {
+        steps.push('Drink plenty of water throughout the day and schedule routine annual health checkups.');
+      }
+      document.getElementById('recommendationsList').innerHTML = steps.map(s => `
+        <li class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-teal-600 text-white text-[10px] flex items-center justify-center shrink-0 mt-0.5">✓</span>
+          <span>${s}</span>
+        </li>
+      `).join('');
+
+      const nowStr = new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      document.getElementById('reportTimestamp').textContent = `Report Date: ${nowStr} · Sex: ${currentSex} · Risk Level: ${tier} (${probPct}%)`;
+      document.getElementById('reportTakeawayText').textContent = takeawayMsg;
+
+      const keyOrder = currentSex === 'Female'
+        ? ['glucose', 'bmi', 'bp', 'insulin', 'age', 'dpf', 'pregnancies', 'skin']
+        : ['glucose', 'bmi', 'bp', 'insulin', 'age', 'dpf', 'skin'];
+
+      document.getElementById('reportMetricsTableBody').innerHTML = keyOrder.map(k => {
+        const meta = BIOMARKERS.find(b => b.key === k);
+        const val = currentValues[k];
+        const ratio = val / (meta.healthy || 1);
+        let statusText = 'Normal';
+        let statusStyle = 'bg-emerald-100 text-emerald-800';
+        if (k === 'glucose' && val >= 126) { statusText = 'High'; statusStyle = 'bg-rose-100 text-rose-800'; }
+        else if (k === 'glucose' && val >= 100) { statusText = 'Borderline'; statusStyle = 'bg-amber-100 text-amber-800'; }
+        else if (k === 'bmi' && val >= 30) { statusText = 'High'; statusStyle = 'bg-rose-100 text-rose-800'; }
+        else if (k === 'bmi' && val >= 25) { statusText = 'Above Ideal'; statusStyle = 'bg-amber-100 text-amber-800'; }
+        else if (ratio > 1.35) { statusText = 'Elevated'; statusStyle = 'bg-amber-100 text-amber-800'; }
+
+        return `
+          <tr>
+            <td class="py-2.5 px-3.5 font-semibold text-slate-800">${meta.label}</td>
+            <td class="py-2.5 px-3.5 font-mono font-bold text-slate-900">${k === 'bmi' || k === 'dpf' ? Number(val).toFixed(k === 'dpf' ? 2 : 1) : val} ${meta.unit === 'count' || meta.unit === 'pedigree' ? '' : meta.unit}</td>
+            <td class="py-2.5 px-3.5 text-slate-500">${meta.guide}</td>
+            <td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusStyle}">${statusText}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      if (charts.gauge) {
+        charts.gauge.data.datasets[0].data = [probPct, 100 - probPct];
+        charts.gauge.data.datasets[0].backgroundColor = [gaugeColor, '#e2e8f0'];
+        charts.gauge.update();
+      }
+
+      if (charts.comparison) {
+        const compKeys = ['glucose', 'bmi', 'bp', 'insulin', 'age'];
+        const userPct = compKeys.map(k => {
+          const m = BIOMARKERS.find(x => x.key === k);
+          return Math.min(200, Math.round((currentValues[k] / m.healthy) * 100));
+        });
+        charts.comparison.data.datasets[0].data = userPct;
+        charts.comparison.data.datasets[0].backgroundColor = userPct.map(p =>
+          p >= 135 ? 'rgba(225, 29, 72, 0.82)' : (p > 110 ? 'rgba(245, 158, 11, 0.85)' : 'rgba(13, 148, 136, 0.82)')
+        );
+        charts.comparison.update();
+      }
+    }
+
+    // Initialize gauge and comparison charts
+    function initCharts() {
+      if (charts.gauge) return;
+
+      const ctxGauge = document.getElementById('riskGaugeChart').getContext('2d');
+      charts.gauge = new Chart(ctxGauge, {
+        type: 'doughnut',
+        data: {
+          datasets: [{
+            data: [42, 58],
+            backgroundColor: ['#f59e0b', '#e2e8f0'],
+            borderWidth: 0,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          rotation: -90,
+          circumference: 180,
+          cutout: '76%',
+          animation: { duration: 250 },
+          plugins: { legend: { display: false }, tooltip: { enabled: false } }
+        }
+      });
+
+      const ctxComp = document.getElementById('comparisonBarChart').getContext('2d');
+      charts.comparison = new Chart(ctxComp, {
+        type: 'bar',
+        data: {
+          labels: ['Glucose', 'BMI', 'Blood Pressure', 'Insulin', 'Age'],
+          datasets: [
+            {
+              label: 'Your Reading (% of Healthy Baseline)',
+              data: [135, 125, 103, 119, 121],
+              backgroundColor: 'rgba(13, 148, 136, 0.82)',
+              borderRadius: 8
+            },
+            {
+              label: 'Healthy Baseline (100%)',
+              data: [100, 100, 100, 100, 100],
+              type: 'line',
+              borderColor: '#0284c7',
+              borderDash: [5, 5],
+              borderWidth: 2,
+              pointRadius: 3,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          scales: {
+            y: {
+              beginAtZero: true,
+              suggestedMax: 180,
+              ticks: {
+                callback: v => `${v}%`,
+                font: { size: 11, family: 'JetBrains Mono' }
+              },
+              grid: { color: 'rgba(226, 232, 240, 0.7)' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 11, weight: '600', family: 'Inter' } }
+            }
+          },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11, family: 'Inter' } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Save current check to user's history
+    async function saveCurrentAssessment() {
+      if (!activeUser) return;
+      try {
+        const payload = Object.assign({}, currentValues, {
+          sex: currentSex,
+          pregnancies: currentSex === 'Female' ? currentValues.pregnancies : 0
+        });
+        const r = await call('history_save', payload);
+        activeUser.history = activeUser.history || [];
+        activeUser.history.unshift(r.record);
+        document.getElementById('logCountBadge').textContent = activeUser.history.length;
+        renderHistoryTable();
+        showToast('Saved risk check to your history!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Render saved checks table
+    function renderHistoryTable() {
+      const tbody = document.getElementById('historyTableBody');
+      const hist = (activeUser && activeUser.history) ? activeUser.history : [];
+      if (!hist.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">No saved checks yet. Click "Save to My History" on your report.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = hist.map((row, idx) => {
+        const badge = row.prob >= 70
+          ? 'bg-rose-100 text-rose-800'
+          : (row.prob >= 30 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="py-3 px-3 font-medium text-slate-700">${row.date}</td>
+            <td class="py-3 px-3 font-mono">${row.glucose} mg/dL</td>
+            <td class="py-3 px-3 font-mono">${Number(row.bmi).toFixed(1)}</td>
+            <td class="py-3 px-3 font-mono">${row.bp}</td>
+            <td class="py-3 px-3 font-mono">${row.age}y</td>
+            <td class="py-3 px-3 font-extrabold font-mono text-slate-900">${row.prob}%</td>
+            <td class="py-3 px-3"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badge}">${row.tier}</span></td>
+            <td class="py-3 px-3 text-right">
+              <button type="button" onclick="loadHistoryRecord(${idx})" class="text-teal-700 hover:text-teal-900 font-semibold underline underline-offset-2">
+                Load Check
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Load a saved history entry back into the predictor
+    function loadHistoryRecord(idx) {
+      if (!activeUser || !activeUser.history || !activeUser.history[idx]) return;
+      const rec = activeUser.history[idx];
+      if (rec.sex) {
+        setSex(rec.sex);
+      }
+      BIOMARKERS.forEach(b => {
+        if (b.key === 'pregnancies' && currentSex !== 'Female') {
+          onBiomarkerChange(b.key, 0);
+        } else if (typeof rec[b.key] !== 'undefined') {
+          onBiomarkerChange(b.key, rec[b.key]);
+        }
+      });
+      switchWorkspaceTab('predict');
+      showToast('Loaded saved check into predictor');
+    }
+
+    // Export saved checks as CSV
+    function exportHistoryCSV() {
+      const hist = (activeUser && activeUser.history) ? activeUser.history : [];
+      if (!hist.length) {
+        showToast('No saved checks to export yet.', 'error');
+        return;
+      }
+      const headers = ['Date', 'Name', 'Location', 'Origin', 'Phone', 'Sex', 'Glucose', 'BMI', 'BP', 'Age', 'RiskPercent', 'RiskLevel'];
+      const rows = hist.map(r => [
+        `"${r.date}"`,
+        `"${activeUser.name}"`,
+        `"${activeUser.location}"`,
+        `"${activeUser.origin}"`,
+        `"${activeUser.phone}"`,
+        `"${r.sex || currentSex}"`,
+        r.glucose,
+        r.bmi,
+        r.bp,
+        r.age,
+        r.prob,
+        `"${r.tier}"`
+      ].join(','));
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', 'diabetic_risk_history.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('Downloaded CSV history!');
+    }
+
+    // Export Final Health Risk Report and charts as a PDF
+    function downloadPdfReport() {
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        const probPct = computeRiskScore(currentValues);
+        const tier = probPct >= 70 ? 'High Risk' : (probPct >= 30 ? 'Moderate Risk' : 'Low Risk');
+        const user = activeUser || { name: 'Patient' };
+        const dateStr = new Date().toLocaleString();
+
+        doc.setFillColor(13, 148, 136);
+        doc.rect(0, 0, 210, 26, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.text('Diabetic Risk Prediction — Final Health Report', 14, 13);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(`Generated: ${dateStr}`, 14, 20);
+
+        let y = 35;
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('Personal Profile Details', 14, y);
+
+        y += 6;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(`Name: ${user.name}`, 14, y);
+        doc.text(`Location: ${user.location}`, 110, y);
+        y += 6;
+        doc.text(`Country / Origin: ${user.origin}`, 14, y);
+        doc.text(`Phone: ${user.phone}`, 110, y);
+        y += 6;
+        doc.text(`Sex Selected: ${currentSex}`, 14, y);
+
+        y += 10;
+        doc.setFillColor(240, 253, 250);
+        doc.roundedRect(14, y - 4, 182, 18, 3, 3, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(15, 118, 110);
+        doc.text(`Risk Score: ${probPct}%  |  Risk Level: ${tier}`, 18, y + 4);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(51, 65, 85);
+        doc.text(document.getElementById('reportTakeawayText').innerText.slice(0, 115), 18, y + 10);
+
+        y += 22;
+        const gaugeCanvas = document.getElementById('riskGaugeChart');
+        const compCanvas = document.getElementById('comparisonBarChart');
+        if (gaugeCanvas && compCanvas) {
+          const gaugeImg = gaugeCanvas.toDataURL('image/png', 1.0);
+          const compImg = compCanvas.toDataURL('image/png', 1.0);
+          doc.addImage(gaugeImg, 'PNG', 14, y, 64, 42);
+          doc.addImage(compImg, 'PNG', 82, y, 114, 46);
+          y += 52;
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Health Readings Summary', 14, y);
+        y += 6;
+
+        doc.setFontSize(9.5);
+        const pdfMetrics = BIOMARKERS.filter(b => b.key !== 'pregnancies' || currentSex === 'Female');
+        pdfMetrics.forEach((b, i) => {
+          const colX = i % 2 === 0 ? 14 : 110;
+          if (i % 2 === 0 && i > 0) y += 6;
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(51, 65, 85);
+          doc.text(`${b.label}: ${currentValues[b.key]} ${b.unit === 'count' || b.unit === 'pedigree' ? '' : b.unit} (Healthy: ${b.healthy})`, colX, y);
+        });
+
+        y += 14;
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Disclaimer: Educational risk awareness only. Consult a qualified doctor for medical diagnosis.', 14, Math.min(y, 285));
+
+        const safeName = (user.name || 'health_report').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+        doc.save(`${safeName}_diabetic_risk_report.pdf`);
+        showToast('PDF report with charts downloaded!');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not generate PDF. Please try again.', 'error');
+      }
+    }
+
+    // Initialize input controls on page load
+    window.addEventListener('DOMContentLoaded', async () => {
+      buildBiomarkerControls();
+      try {
+        const r = await call('me');          // still signed in on the Python side?
+        await enterWorkspace(r.user);
+      } catch (e) { /* not signed in -> stay on the login screen */ }
+    });
+  </script>
+</body>
+</html>

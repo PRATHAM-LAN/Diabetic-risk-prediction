@@ -1,0 +1,9 @@
+streamlit
+pymongo[srv]
+scikit-learn==1.9.1
+joblib
+numpy
+pandas
+phonenumbers
+pytz
+werkzeug
